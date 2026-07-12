@@ -1,17 +1,856 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
-import {Audit,consultation,normaliseUrl,samples} from "../lib/data";
-type View="home"|"progress"|"results"|"history"|"how"|"about"|"privacy"|"terms"|"notfound";
-const icons:Record<string,string>={Performance:"↗",SEO:"⌕",Security:"◇",Accessibility:"◎","Mobile UX":"▣",Technical:"⌘"};
-function Header(){const [dark,setDark]=useState(false);useEffect(()=>{const d=localStorage.getItem("theme")==="dark";setDark(d);document.documentElement.dataset.theme=d?"dark":"light"},[]);const toggle=()=>{const n=!dark;setDark(n);document.documentElement.dataset.theme=n?"dark":"light";localStorage.setItem("theme",n?"dark":"light")};return <header><a className="brand" href="/"><span className="brandmark">N</span><span>NEXORA <b>SiteLens</b></span></a><nav><a href="/history">Audit history</a><a href="/how-it-works">How it works</a><a href="/about">About</a></nav><div className="head-actions"><span className="demo">● Demo mode</span><button className="iconbtn" aria-label="Switch theme" onClick={toggle}>{dark?"☀":"☾"}</button><a className="button small" href="/#audit">New audit</a></div></header>}
-function Footer(){return <footer><div className="brand"><span className="brandmark">N</span><span>NEXORA <b>SiteLens</b></span></div><p>Sharper websites start with better signals.</p><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span>© 2026 Nexora Digital</span></div></footer>}
-function Shell({children}:{children:React.ReactNode}){return <><Header/><main>{children}</main><Footer/></>}
-function Score({value,size="md"}:{value:number;size?:"sm"|"md"|"lg"}){const tone=value>=80?"good":value>=50?"warn":"bad";return <div className={`score ${size} ${tone}`} style={{"--score":`${value*3.6}deg`} as React.CSSProperties}><div><strong>{value}</strong><span>/100</span></div></div>}
-function Home(){const [url,setUrl]=useState("");const [error,setError]=useState("");const start=()=>{const good=normaliseUrl(url);if(!good){setError("Enter a valid public domain, such as example.com");return}sessionStorage.setItem("auditUrl",good);location.href="/audit-progress"};return <Shell><section className="hero"><div className="eyebrow"><span>LIVE WEBSITE INTELLIGENCE</span><i></i><span>6 audit categories</span></div><h1>See what’s helping your website.<br/><em>Fix what isn’t.</em></h1><p className="lede">A clear, evidence-led audit of performance, SEO, security, accessibility, mobile UX and technical health — in under a minute.</p><div id="audit" className="auditbox"><label htmlFor="url">Website address</label><div className="urlrow"><span>⌁</span><input id="url" value={url} onChange={e=>{setUrl(e.target.value);setError("")}} onKeyDown={e=>e.key==="Enter"&&start()} placeholder="yourwebsite.com"/><button onClick={start}>Run free audit <b>→</b></button></div>{error&&<p className="formerror">{error}</p>}<div className="trust"><span>✓ No sign-up required</span><span>✓ Results in ~60 seconds</span><span>✓ Sample data in demo mode</span></div></div><div className="mini-proof"><span>Built for teams who care about every click.</span><b>MARKETING</b><b>PRODUCT</b><b>FOUNDERS</b><b>AGENCIES</b></div></section><section className="categories"><div className="sectionhead"><span>ONE AUDIT. THE FULL PICTURE.</span><h2>Six signals that shape<br/>website success.</h2><p>We turn technical checks into plain-English priorities your team can act on.</p></div><div className="catgrid">{samples[0].categories.map((c,i)=><article key={c.name}><span className="num">0{i+1}</span><i className="caticon">{icons[c.name]}</i><h3>{c.name}</h3><p>{["Loading speed, page weight, caching and blocking resources.","Metadata, content structure, links and search readiness.","HTTPS, certificates, headers and content protection.","Semantics, contrast, keyboard access and assistive tech.","Responsive layout, tap targets and readable interfaces.","Status, redirects, DOM health and platform signals."][i]}</p><a href="/how-it-works">Explore checks →</a></article>)}</div></section><section className="cta"><div><span className="eyebrow">{consultation.eyebrow}</span><h2>{consultation.title}</h2><p>{consultation.body}</p></div><a className="button" href="mailto:hello@nexoradigital.example">{consultation.cta} →</a></section></Shell>}
-function Progress(){const [pct,setPct]=useState(8);const url=typeof window!=="undefined"?sessionStorage.getItem("auditUrl")||samples[0].url:samples[0].url;useEffect(()=>{const t=setInterval(()=>setPct(p=>{if(p>=100){clearInterval(t);setTimeout(()=>location.href="/results",450);return 100}return Math.min(100,p+7)}),280);return()=>clearInterval(t)},[]);const steps=["Connecting securely","Analysing page delivery","Checking search signals","Reviewing accessibility","Testing mobile experience","Compiling recommendations"];return <Shell><section className="progresspage"><div className="radar"><div>{pct}<span>%</span></div></div><span className="eyebrow">AUDIT IN PROGRESS</span><h1>Reading the signals.</h1><p>Auditing <b>{url}</b>. Keep this tab open — your report is taking shape.</p><div className="progressbar"><i style={{width:`${pct}%`}}/></div><div className="steplist">{steps.map((s,i)=>{const threshold=(i+1)*16;return <div className={pct>=threshold?"done":pct+16>=threshold?"active":""} key={s}><span>{pct>=threshold?"✓":i+1}</span>{s}<b>{pct>=threshold?"Complete":pct+16>=threshold?"Working…":"Queued"}</b></div>})}</div></section></Shell>}
-function Results(){const [filter,setFilter]=useState("all");const audit=samples[0];const visible=filter==="all"?audit.issues:audit.issues.filter(i=>i.status===filter);const copy=()=>navigator.clipboard.writeText(`SiteLens audit: ${audit.url} scored ${audit.score}/100. Top priority: ${audit.issues[0].title}.`);return <Shell><section className="reporttop"><div><span className="eyebrow">DEMO REPORT · {audit.id}</span><h1>Your website is strong.<br/><em>Three fixes will make it sharper.</em></h1><p>{audit.url} · Audited {audit.date} · {audit.duration}</p></div><Score value={audit.score} size="lg"/><div className="reportactions"><button onClick={copy}>Copy summary</button><button onClick={()=>window.print()}>Download / print PDF</button><button onClick={()=>navigator.clipboard.writeText(location.href+`?id=${audit.id}`)}>Share report</button></div></section><section className="report"><div className="notice"><b>◇ Sample data</b><span>This demo report shows the full experience. Connect live audit services to scan real sites.</span></div><div className="scoregrid">{audit.categories.map(c=><article key={c.name}><i>{icons[c.name]}</i><div><span>{c.name}</span><small>{c.detail}</small></div><Score value={c.score} size="sm"/></article>)}</div><div className="summary"><div><span className="eyebrow">EXECUTIVE SUMMARY</span><h2>A solid foundation with clear opportunities.</h2><p>Your technical structure, responsive setup and search signals are healthy. The biggest gains will come from improving first-paint speed, strengthening security headers and filling accessibility gaps.</p></div><div className="snapshot"><span>Audit snapshot</span><p><b>42</b> checks passed</p><p><b>5</b> need attention</p><p><b>2</b> critical issues</p></div></div><div className="recommend"><div className="sectiontitle"><div><span className="eyebrow">TOP RECOMMENDED IMPROVEMENTS</span><h2>Start here for the biggest impact.</h2></div><span>Ranked by urgency + impact</span></div>{audit.issues.filter(i=>i.status!=="passed").slice(0,3).map((x,i)=><article key={x.title}><b>0{i+1}</b><div><span className={`pill ${x.status}`}>{x.impact} impact</span><h3>{x.title}</h3><p>{x.fix}</p></div><span className="category">{x.category}</span></article>)}</div><div className="issues"><div className="sectiontitle"><div><span className="eyebrow">ALL AUDIT CHECKS</span><h2>Every signal, explained.</h2></div></div><div className="filters">{[["all","All issues"],["critical","Critical"],["warning","Warnings"],["passed","Passed"]].map(([k,l])=><button className={filter===k?"active":""} onClick={()=>setFilter(k)} key={k}>{l} <b>{k==="all"?audit.issues.length:audit.issues.filter(i=>i.status===k).length}</b></button>)}</div>{visible.map(x=><details key={x.title}><summary><span className={`statusdot ${x.status}`}>{x.status==="passed"?"✓":"!"}</span><div><b>{x.title}</b><small>{x.category} · {x.impact} impact</small></div><span>⌄</span></summary><div className="issuedetail"><p><b>Why it matters</b>{x.why}</p><p><b>Recommended solution</b>{x.fix}</p></div></details>)}</div><div className="reportend"><a className="button" href="/#audit">Rerun audit</a><a href="/history">View audit history →</a></div></section></Shell>}
-function History(){const [items,setItems]=useState<Audit[]>(samples);const [q,setQ]=useState("");const [sort,setSort]=useState("new");useEffect(()=>{const saved=localStorage.getItem("nexora-audits");if(saved)try{setItems(JSON.parse(saved))}catch{}else localStorage.setItem("nexora-audits",JSON.stringify(samples))},[]);const list=useMemo(()=>items.filter(x=>x.url.includes(q)).sort((a,b)=>sort==="score"?b.score-a.score:0),[items,q,sort]);const del=(id:string)=>{const n=items.filter(x=>x.id!==id);setItems(n);localStorage.setItem("nexora-audits",JSON.stringify(n))};return <Shell><section className="pageintro"><span className="eyebrow">YOUR AUDIT LIBRARY</span><h1>History that helps you<br/><em>see progress.</em></h1><p>Revisit reports, compare scores and rerun an audit whenever your site changes.</p></section><section className="history"><div className="historytools"><input placeholder="Search by website…" value={q} onChange={e=>setQ(e.target.value)}/><select value={sort} onChange={e=>setSort(e.target.value)}><option value="new">Newest first</option><option value="score">Highest score</option></select></div>{list.length?list.map(a=><article key={a.id}><Score value={a.score} size="sm"/><div className="siteinfo"><b>{a.url}</b><span>{a.date} · {a.duration}</span></div><div className="tinycats">{a.categories.slice(0,4).map(c=><span key={c.name}>{c.name.slice(0,3).toUpperCase()} <b>{c.score}</b></span>)}</div><div className="rowactions"><a href="/results">Open</a><button onClick={()=>{sessionStorage.setItem("auditUrl",a.url);location.href="/audit-progress"}}>Rerun</button><button aria-label="Delete audit" onClick={()=>del(a.id)}>×</button></div></article>):<div className="empty"><b>No audits found</b><p>Try another search, or run a new website audit.</p><a className="button" href="/#audit">Run an audit</a></div>}<div className="compare"><div><span className="eyebrow">COMPARE REPORTS</span><h2>See what changed between scans.</h2><p>Select any two saved audits to compare overall and category scores side by side.</p></div><button onClick={()=>alert("Select two audit cards to begin a comparison.")}>Choose reports →</button></div></section></Shell>}
-const pageCopy:{[k:string]:{tag:string;title:string;lead:string;sections:{h:string;p:string}[]}}={how:{tag:"A CLEARER WAY TO IMPROVE",title:"From URL to action plan.",lead:"SiteLens runs six focused review passes, then translates the findings into an ordered, practical report.",sections:[{h:"1. Enter a public URL",p:"We validate and normalize the address before beginning a secure, read-only scan."},{h:"2. Review six signal groups",p:"Performance, SEO, security, accessibility, mobile UX and technical health are evaluated independently."},{h:"3. Act on ranked recommendations",p:"Every issue explains what happened, why it matters and the clearest next move."}]},about:{tag:"BUILT BY NEXORA DIGITAL",title:"Better signals. Better websites.",lead:"SiteLens was created to make expert website review approachable for founders, product teams and marketers.",sections:[{h:"Clarity over noise",p:"A long checklist is not a strategy. We surface the work most likely to improve trust, visibility and conversion."},{h:"Responsible by design",p:"Audits are read-only, results stay in your browser in demo mode, and real integrations belong on the server."},{h:"Made to evolve",p:"The modular audit engine is ready for PageSpeed, Lighthouse, CrUX and custom analysis services."}]},privacy:{tag:"PRIVACY POLICY",title:"Your data, handled clearly.",lead:"This demo stores audit history locally on your device. It does not sell personal information or send audited URLs to a live scanning service.",sections:[{h:"Information we process",p:"In demo mode, URLs and generated reports remain in local browser storage. A live deployment should document any connected service providers."},{h:"Retention and control",p:"You can remove individual reports from Audit History or clear your browser storage at any time."},{h:"Contact",p:"For privacy questions, contact Nexora Digital through the consultation link on this site."}]},terms:{tag:"TERMS & CONDITIONS",title:"Simple terms for a useful tool.",lead:"SiteLens provides informational website guidance. Results should be reviewed by a qualified professional before high-impact changes.",sections:[{h:"Demo results",p:"Sample reports are fictional and clearly labelled. They do not represent scans of the named domains."},{h:"No warranty",p:"Automated checks can miss context. Availability, accuracy and completeness are not guaranteed."},{h:"Acceptable use",p:"Only audit public websites you are authorized to assess, and do not use the service to disrupt other systems."}]}};
-function ContentPage({kind}:{kind:"how"|"about"|"privacy"|"terms"}){const x=pageCopy[kind];return <Shell><section className="pageintro compact"><span className="eyebrow">{x.tag}</span><h1>{x.title}</h1><p>{x.lead}</p></section><section className="prosegrid">{x.sections.map(s=><article key={s.h}><h2>{s.h}</h2><p>{s.p}</p></article>)}</section></Shell>}
-function NotFound(){return <Shell><section className="notfound"><span>404</span><h1>This signal went quiet.</h1><p>The page you’re looking for may have moved, or never existed.</p><a className="button" href="/">Back to homepage →</a></section></Shell>}
-export default function AuditApp({view}:{view:View}){if(view==="home")return <Home/>;if(view==="progress")return <Progress/>;if(view==="results")return <Results/>;if(view==="history")return <History/>;if(["how","about","privacy","terms"].includes(view))return <ContentPage kind={view as "how"}/>;return <NotFound/>}
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { siteConfig } from "../config";
+import {
+  Audit,
+  IssueImpact,
+  IssueStatus,
+  normalizeUrl,
+  samples,
+  scoreLabel,
+} from "../lib/data";
+
+type View = "home" | "progress" | "results" | "history" | "compare" | "how" | "about" | "privacy" | "terms" | "notfound";
+
+const storageKey = "nexora-sitelens-history";
+const currentKey = "nexora-sitelens-current";
+const requestedUrlKey = "nexora-sitelens-url";
+const categories = ["Performance", "SEO", "Accessibility", "Security", "Mobile UX", "Technical Health"] as const;
+const categoryIcons: Record<string, string> = {
+  Performance: "PF",
+  SEO: "SEO",
+  Accessibility: "AX",
+  Security: "SC",
+  "Mobile UX": "UX",
+  "Technical Health": "TH",
+};
+
+function readHistory(): Audit[] {
+  if (typeof window === "undefined") return samples;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    return raw ? (JSON.parse(raw) as Audit[]) : samples;
+  } catch {
+    return samples;
+  }
+}
+
+function writeHistory(items: Audit[]) {
+  localStorage.setItem(storageKey, JSON.stringify(items));
+}
+
+function saveAudit(audit: Audit) {
+  const next = [audit, ...readHistory().filter((item) => item.id !== audit.id)].slice(0, 30);
+  writeHistory(next);
+}
+
+function useHydratedTheme() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const saved = localStorage.getItem("sitelens-theme") === "dark";
+    document.documentElement.dataset.theme = saved ? "dark" : "light";
+    window.requestAnimationFrame(() => setDark(saved));
+  }, []);
+  return { dark, setDark };
+}
+
+function Header() {
+  const { dark, setDark } = useHydratedTheme();
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.dataset.theme = next ? "dark" : "light";
+    localStorage.setItem("sitelens-theme", next ? "dark" : "light");
+  }
+  return (
+    <header className="site-header">
+      <Link className="brand" href="/" aria-label="Nexora SiteLens home">
+        <span className="brandmark">N</span>
+        <span>
+          NEXORA <b>SiteLens</b>
+        </span>
+      </Link>
+      <nav aria-label="Primary navigation">
+        <Link href="/history">History</Link>
+        <Link href="/compare">Compare</Link>
+        <Link href="/how-it-works">How it works</Link>
+        <Link href="/about">About</Link>
+      </nav>
+      <div className="head-actions">
+        <span className="demo">{siteConfig.demoMode ? "Demo mode" : "Live mode"}</span>
+        <button className="theme-toggle" type="button" aria-label="Switch colour theme" onClick={toggleTheme}>
+          {dark ? "Light" : "Dark"}
+        </button>
+        <Link className="button small" href="/#audit">
+          New audit
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+function Footer() {
+  return (
+    <footer>
+      <div className="brand">
+        <span className="brandmark">N</span>
+        <span>
+          NEXORA <b>SiteLens</b>
+        </span>
+      </div>
+      <p>{siteConfig.tagline}</p>
+      <div>
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
+        <a href={siteConfig.socialLinks.instagram} target="_blank" rel="noopener noreferrer">
+          Instagram
+        </a>
+        <span>© 2026 {siteConfig.companyName}</span>
+      </div>
+    </footer>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <Header />
+      <main>{children}</main>
+      <Footer />
+    </>
+  );
+}
+
+function Score({ value, size = "md" }: { value: number; size?: "sm" | "md" | "lg" }) {
+  const tone = value >= 80 ? "good" : value >= 50 ? "warn" : "bad";
+  return (
+    <div
+      className={`score ${size} ${tone}`}
+      role="img"
+      aria-label={`Score ${value} out of 100, ${scoreLabel(value)}`}
+      style={{ "--score": `${value * 3.6}deg` } as React.CSSProperties}
+    >
+      <div>
+        <strong>{value}</strong>
+        <span>/100</span>
+      </div>
+    </div>
+  );
+}
+
+function Home() {
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function startAudit() {
+    if (busy) return;
+    const normalized = normalizeUrl(url);
+    if (!normalized) {
+      setError("Enter a valid public website address. Only HTTP and HTTPS URLs are supported.");
+      return;
+    }
+    setBusy(true);
+    sessionStorage.setItem(requestedUrlKey, normalized);
+    window.location.href = "/audit-progress";
+  }
+
+  return (
+    <Shell>
+      <section className="hero">
+        <div className="eyebrow">
+          <span>{siteConfig.productName}</span>
+          <i />
+          <span>A Nexora Digital Product</span>
+        </div>
+        <h1>
+          Audit Your Website <em>in Minutes</em>
+        </h1>
+        <p className="lede">
+          Analyse SEO, performance, accessibility, security, mobile usability and technical health with clear,
+          actionable recommendations.
+        </p>
+        <div id="audit" className="auditbox">
+          <label htmlFor="url">Website address</label>
+          <div className="urlrow">
+            <span aria-hidden="true">URL</span>
+            <input
+              id="url"
+              value={url}
+              onChange={(event) => {
+                setUrl(event.target.value);
+                setError("");
+              }}
+              onKeyDown={(event) => event.key === "Enter" && startAudit()}
+              placeholder="https://example.com"
+              autoComplete="url"
+            />
+            <button disabled={busy} onClick={startAudit}>
+              {busy ? "Starting..." : "Run Free Audit"}
+            </button>
+          </div>
+          {error && (
+            <p className="formerror" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="trust">
+            <span>No sign-up required</span>
+            <span>Works without an API key</span>
+            <span>History stays in this browser</span>
+          </div>
+        </div>
+        <div className="reportactions center">
+          <Link className="button secondary" href="/results">
+            View Demo Report
+          </Link>
+        </div>
+      </section>
+
+      <section className="categories">
+        <div className="sectionhead">
+          <span>One audit. The full picture.</span>
+          <h2>Six signals that shape website health.</h2>
+          <p>Weighted scoring, practical issue explanations and next steps a business owner can understand.</p>
+        </div>
+        <div className="catgrid">
+          {categories.map((name, index) => (
+            <article key={name}>
+              <span className="num">0{index + 1}</span>
+              <i className="caticon" aria-hidden="true">
+                {categoryIcons[name]}
+              </i>
+              <h3>{name}</h3>
+              <p>{samples[0].categories[index].detail}. Includes checks for {samples[0].categories[index].checks.slice(0, 4).join(", ")}.</p>
+              <Link href="/how-it-works">Explore checks</Link>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="prosegrid">
+        <article>
+          <h2>Validate</h2>
+          <p>SiteLens trims the URL, adds HTTPS when needed and blocks unsupported protocols before the audit starts.</p>
+        </article>
+        <article>
+          <h2>Analyse</h2>
+          <p>A finite progress flow checks performance, SEO, accessibility, security, mobile UX and technical health.</p>
+        </article>
+        <article>
+          <h2>Improve</h2>
+          <p>The report ranks critical issues, warnings and passed checks with fixes that can become a real action plan.</p>
+        </article>
+      </section>
+
+      <section className="cta">
+        <div>
+          <span className="eyebrow">Consultation CTA</span>
+          <h2>{siteConfig.consultation.title}</h2>
+          <p>{siteConfig.consultation.description}</p>
+        </div>
+        <a className="button light" href={siteConfig.consultation.href}>
+          {siteConfig.consultation.label}
+        </a>
+      </section>
+
+      <section className="prosegrid faq">
+        <article>
+          <h2>Does demo mode scan a live site?</h2>
+          <p>No. It generates consistent sample findings from the entered domain and labels the report clearly.</p>
+        </article>
+        <article>
+          <h2>Is the security score a guarantee?</h2>
+          <p>No. It is a limited automated review of observable transport and header signals.</p>
+        </article>
+        <article>
+          <h2>Can I save a PDF?</h2>
+          <p>Yes. Use the report print action and choose Save as PDF for a stable branded export.</p>
+        </article>
+      </section>
+    </Shell>
+  );
+}
+
+function Progress() {
+  const stages = [
+    "Validating URL",
+    "Connecting to website",
+    "Analysing performance",
+    "Checking SEO",
+    "Reviewing accessibility",
+    "Inspecting security headers",
+    "Evaluating mobile usability",
+    "Calculating final score",
+    "Preparing report",
+  ];
+  const [stage, setStage] = useState(0);
+  const [failed, setFailed] = useState("");
+  const [auditUrl, setAuditUrl] = useState(samples[0].url);
+
+  useEffect(() => {
+    const requested = sessionStorage.getItem(requestedUrlKey) || samples[0].url;
+    const normalized = normalizeUrl(requested);
+    if (!normalized) {
+      window.requestAnimationFrame(() => {
+        setFailed("The website URL is invalid. Return home and enter a valid HTTP or HTTPS address.");
+      });
+      return;
+    }
+    window.requestAnimationFrame(() => setAuditUrl(normalized));
+    let cancelled = false;
+    const tick = window.setInterval(() => {
+      setStage((current) => Math.min(current + 1, stages.length - 1));
+    }, 420);
+    const finish = window.setTimeout(() => {
+      if (cancelled) return;
+      window.clearInterval(tick);
+      void fetch("/api/audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: normalized }),
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Audit failed");
+          return (await response.json()) as { audit: Audit };
+        })
+        .then(({ audit }) => {
+          if (cancelled) return;
+          sessionStorage.setItem(currentKey, JSON.stringify(audit));
+          saveAudit(audit);
+          window.location.href = "/results";
+        })
+        .catch(() => {
+          if (!cancelled) setFailed("The audit provider could not respond. Please try again.");
+        });
+    }, stages.length * 430 + 650);
+    const timeout = window.setTimeout(() => {
+      cancelled = true;
+      window.clearInterval(tick);
+      window.clearTimeout(finish);
+      setFailed("The audit timed out. The website may be inaccessible or the provider may be rate-limited.");
+    }, siteConfig.auditTimeoutMs);
+    return () => {
+      cancelled = true;
+      window.clearInterval(tick);
+      window.clearTimeout(finish);
+      window.clearTimeout(timeout);
+    };
+  }, [stages.length]);
+
+  if (failed) {
+    return (
+      <Shell>
+        <section className="progresspage">
+          <span className="eyebrow">Audit interrupted</span>
+          <h1>We could not finish this audit.</h1>
+          <p>{failed}</p>
+          <div className="reportactions center">
+            <button onClick={() => window.location.reload()}>Retry audit</button>
+            <Link className="button secondary" href="/">
+              Return home
+            </Link>
+          </div>
+        </section>
+      </Shell>
+    );
+  }
+
+  const percent = Math.round(((stage + 1) / stages.length) * 100);
+  return (
+    <Shell>
+      <section className="progresspage">
+        <div className="radar">
+          <div>
+            {percent}
+            <span>%</span>
+          </div>
+        </div>
+        <span className="eyebrow">Audit in progress</span>
+        <h1>{stages[stage]}</h1>
+        <p>
+          Auditing <b>{auditUrl}</b>. This progress flow is finite and will finish automatically.
+        </p>
+        <div className="progressbar">
+          <i style={{ width: `${percent}%` }} />
+        </div>
+        <div className="steplist">
+          {stages.map((label, index) => (
+            <div className={index < stage ? "done" : index === stage ? "active" : ""} key={label}>
+              <span>{index < stage ? "OK" : index + 1}</span>
+              {label}
+              <b>{index < stage ? "Complete" : index === stage ? "Working" : "Queued"}</b>
+            </div>
+          ))}
+        </div>
+      </section>
+    </Shell>
+  );
+}
+
+function useCurrentAudit() {
+  const [audit, setAudit] = useState<Audit>(samples[0]);
+  useEffect(() => {
+    window.requestAnimationFrame(() => {
+      try {
+        const raw = sessionStorage.getItem(currentKey);
+        setAudit(raw ? (JSON.parse(raw) as Audit) : samples[0]);
+      } catch {
+        setAudit(samples[0]);
+      }
+    });
+  }, []);
+  return audit;
+}
+
+function Results() {
+  const audit = useCurrentAudit();
+  const [status, setStatus] = useState<IssueStatus | "all">("all");
+  const [category, setCategory] = useState("all");
+  const [impact, setImpact] = useState<IssueImpact | "all">("all");
+  const [query, setQuery] = useState("");
+  const issues = audit.issues.filter(
+    (issue) =>
+      (status === "all" || issue.status === status) &&
+      (category === "all" || issue.category === category) &&
+      (impact === "all" || issue.impact === impact) &&
+      `${issue.title} ${issue.explanation} ${issue.fix}`.toLowerCase().includes(query.toLowerCase()),
+  );
+
+  async function copySummary() {
+    await navigator.clipboard.writeText(
+      `Nexora SiteLens report ${audit.id}: ${audit.url} scored ${audit.score}/100 (${scoreLabel(audit.score)}). Top recommendation: ${audit.issues.find((issue) => issue.status !== "passed")?.title ?? "Keep monitoring the site."}`,
+    );
+  }
+
+  function shareReport() {
+    void navigator.clipboard.writeText(`${window.location.origin}/results?id=${audit.id}`);
+  }
+
+  return (
+    <Shell>
+      <section className="reporttop">
+        <div>
+          <span className="eyebrow">
+            {audit.mode === "demo" ? "Demo Analysis" : "Live Analysis"} · {audit.id}
+          </span>
+          <h1>
+            {scoreLabel(audit.score)} website health, <em>clear next steps.</em>
+          </h1>
+          <p>
+            Audited URL: {audit.url} · Final URL: {audit.finalUrl} · {audit.date} · {audit.duration}
+          </p>
+        </div>
+        <Score value={audit.score} size="lg" />
+        <div className="reportactions">
+          <button onClick={copySummary}>Copy summary</button>
+          <button onClick={() => window.print()}>Download / print PDF</button>
+          <button onClick={() => saveAudit(audit)}>Save report</button>
+          <button onClick={shareReport}>Share report</button>
+          <Link className="button secondary" href="/audit-progress">
+            Rerun audit
+          </Link>
+        </div>
+      </section>
+      <section className="report">
+        <div className="notice">
+          <b>{audit.mode === "demo" ? "Demo data" : "Live data"}</b>
+          <span>
+            {audit.mode === "demo"
+              ? "No PageSpeed API key is configured, so this report uses deterministic sample data."
+              : "Live audit data came through the server-side API route."}
+          </span>
+        </div>
+        <div className="scoregrid">
+          {audit.categories.map((item) => (
+            <article key={item.name}>
+              <i>{categoryIcons[item.name]}</i>
+              <div>
+                <span>{item.name}</span>
+                <small>{item.detail}</small>
+              </div>
+              <Score value={item.score} size="sm" />
+            </article>
+          ))}
+        </div>
+        <div className="summary">
+          <div>
+            <span className="eyebrow">Executive summary</span>
+            <h2>{audit.summary}</h2>
+            <p>
+              Overall score uses editable weights: performance 25%, SEO 20%, accessibility 15%, security 15%,
+              mobile UX 15% and technical health 10%.
+            </p>
+          </div>
+          <div className="snapshot">
+            <span>Score breakdown</span>
+            {audit.categories.map((item) => (
+              <p key={item.name}>
+                <b>{item.score}</b> {item.name}
+              </p>
+            ))}
+          </div>
+        </div>
+        <div className="recommend">
+          <div className="sectiontitle">
+            <div>
+              <span className="eyebrow">Top recommended improvements</span>
+              <h2>Start with the biggest impact.</h2>
+            </div>
+          </div>
+          {audit.issues
+            .filter((item) => item.status !== "passed")
+            .slice(0, 3)
+            .map((item, index) => (
+              <article key={item.id}>
+                <b>0{index + 1}</b>
+                <div>
+                  <span className={`pill ${item.status}`}>{item.impact} impact</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.fix}</p>
+                </div>
+                <span className="category">{item.category}</span>
+              </article>
+            ))}
+        </div>
+        <div className="issues">
+          <div className="sectiontitle">
+            <div>
+              <span className="eyebrow">All audit checks</span>
+              <h2>Every signal, explained.</h2>
+            </div>
+          </div>
+          <div className="filters">
+            {(["all", "critical", "warning", "passed"] as const).map((value) => (
+              <button className={status === value ? "active" : ""} onClick={() => setStatus(value)} key={value}>
+                {value}
+              </button>
+            ))}
+          </div>
+          <div className="historytools">
+            <input aria-label="Search issues" placeholder="Search issues..." value={query} onChange={(event) => setQuery(event.target.value)} />
+            <select aria-label="Filter category" value={category} onChange={(event) => setCategory(event.target.value)}>
+              <option value="all">All categories</option>
+              {audit.categories.map((item) => (
+                <option key={item.name}>{item.name}</option>
+              ))}
+            </select>
+            <select aria-label="Filter impact" value={impact} onChange={(event) => setImpact(event.target.value as IssueImpact | "all")}>
+              <option value="all">All impacts</option>
+              <option>High</option>
+              <option>Medium</option>
+              <option>Low</option>
+            </select>
+          </div>
+          {issues.length ? (
+            issues.map((item) => (
+              <details key={item.id}>
+                <summary>
+                  <span className={`statusdot ${item.status}`}>{item.status === "passed" ? "OK" : "!"}</span>
+                  <div>
+                    <b>{item.title}</b>
+                    <small>
+                      {item.category} · {item.priority} · {item.impact} impact
+                    </small>
+                  </div>
+                  <span>Open</span>
+                </summary>
+                <div className="issuedetail">
+                  <p>
+                    <b>Explanation</b>
+                    {item.explanation}
+                  </p>
+                  <p>
+                    <b>Why it matters</b>
+                    {item.why}
+                  </p>
+                  <p>
+                    <b>Recommended fix</b>
+                    {item.fix}
+                  </p>
+                  {item.technical && (
+                    <p>
+                      <b>Technical detail</b>
+                      {item.technical}
+                    </p>
+                  )}
+                </div>
+              </details>
+            ))
+          ) : (
+            <div className="empty">
+              <b>No matching issues</b>
+              <p>Change the filters or search term to see more checks.</p>
+            </div>
+          )}
+        </div>
+        <div className="reportend">
+          <Link className="button" href="/">
+            Return home
+          </Link>
+          <Link href="/history">View audit history</Link>
+        </div>
+      </section>
+    </Shell>
+  );
+}
+
+function History() {
+  const [items, setItems] = useState<Audit[]>(samples);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("newest");
+
+  useEffect(() => {
+    window.requestAnimationFrame(() => {
+      const stored = readHistory();
+      setItems(stored);
+      if (!localStorage.getItem(storageKey)) writeHistory(stored);
+    });
+  }, []);
+
+  function persist(next: Audit[]) {
+    setItems(next);
+    writeHistory(next);
+  }
+
+  const list = useMemo(() => {
+    return [...items]
+      .filter((item) => item.url.toLowerCase().includes(query.toLowerCase()))
+      .sort((a, b) => {
+        if (sort === "highest") return b.score - a.score;
+        if (sort === "lowest") return a.score - b.score;
+        if (sort === "oldest") return a.date.localeCompare(b.date);
+        return b.date.localeCompare(a.date);
+      });
+  }, [items, query, sort]);
+
+  return (
+    <Shell>
+      <section className="pageintro">
+        <span className="eyebrow">Your audit library</span>
+        <h1>History that helps you see progress.</h1>
+        <p>Open, compare, rerun or remove reports stored safely in this browser.</p>
+      </section>
+      <section className="history">
+        <div className="historytools">
+          <input placeholder="Search by website..." value={query} onChange={(event) => setQuery(event.target.value)} />
+          <select value={sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="highest">Highest score</option>
+            <option value="lowest">Lowest score</option>
+          </select>
+          <button onClick={() => window.confirm("Clear all saved audits?") && persist([])}>Clear history</button>
+        </div>
+        {list.length ? (
+          list.map((audit) => (
+            <article key={audit.id}>
+              <Score value={audit.score} size="sm" />
+              <div className="siteinfo">
+                <b>{audit.url}</b>
+                <span>
+                  {audit.date} · {audit.duration} · {audit.mode}
+                </span>
+              </div>
+              <div className="tinycats">
+                {audit.categories.slice(0, 4).map((item) => (
+                  <span key={item.name}>
+                    {item.name.slice(0, 3).toUpperCase()} <b>{item.score}</b>
+                  </span>
+                ))}
+              </div>
+              <div className="rowactions">
+                <Link href="/results" onClick={() => sessionStorage.setItem(currentKey, JSON.stringify(audit))}>
+                  Open
+                </Link>
+                <button
+                  onClick={() => {
+                    sessionStorage.setItem(requestedUrlKey, audit.url);
+                    window.location.href = "/audit-progress";
+                  }}
+                >
+                  Rerun
+                </button>
+                <button aria-label={`Delete ${audit.url}`} onClick={() => persist(items.filter((item) => item.id !== audit.id))}>
+                  Delete
+                </button>
+              </div>
+            </article>
+          ))
+        ) : (
+          <div className="empty">
+            <b>No saved audits</b>
+            <p>Run an audit to start tracking website health.</p>
+            <Link className="button" href="/#audit">
+              Run an audit
+            </Link>
+          </div>
+        )}
+        <div className="compare">
+          <div>
+            <span className="eyebrow">Compare reports</span>
+            <h2>See improvements and regressions.</h2>
+            <p>Compare two saved reports across overall score and every category.</p>
+          </div>
+          <Link className="button secondary" href="/compare">
+            Compare reports
+          </Link>
+        </div>
+      </section>
+    </Shell>
+  );
+}
+
+function Compare() {
+  const [items, setItems] = useState<Audit[]>(samples);
+  const [left, setLeft] = useState(0);
+  const [right, setRight] = useState(1);
+
+  useEffect(() => {
+    window.requestAnimationFrame(() => setItems(readHistory()));
+  }, []);
+
+  const a = items[left] ?? samples[0];
+  const b = items[right] ?? samples[1];
+
+  return (
+    <Shell>
+      <section className="pageintro">
+        <span className="eyebrow">Report comparison</span>
+        <h1>Measure what changed.</h1>
+        <p>Positive changes are improvements; negative changes are regressions.</p>
+      </section>
+      <section className="history">
+        <div className="historytools">
+          <select value={left} onChange={(event) => setLeft(Number(event.target.value))}>
+            {items.map((item, index) => (
+              <option value={index} key={item.id}>
+                {item.url} · {item.date}
+              </option>
+            ))}
+          </select>
+          <select value={right} onChange={(event) => setRight(Number(event.target.value))}>
+            {items.map((item, index) => (
+              <option value={index} key={item.id}>
+                {item.url} · {item.date}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="compare">
+          <div>
+            <span className="eyebrow">Overall change</span>
+            <h2>
+              {b.score - a.score >= 0 ? "+" : ""}
+              {b.score - a.score} points
+            </h2>
+            <p>
+              {a.url} compared with {b.url}
+            </p>
+          </div>
+          <Score value={b.score} size="lg" />
+        </div>
+        {a.categories.map((item, index) => {
+          const after = b.categories[index]?.score ?? item.score;
+          const change = after - item.score;
+          return (
+            <article key={item.name}>
+              <div className="siteinfo">
+                <b>{item.name}</b>
+                <span>{change > 0 ? "Improvement" : change < 0 ? "Regression" : "Unchanged"}</span>
+              </div>
+              <div className="tinycats">
+                <span>
+                  BEFORE <b>{item.score}</b>
+                </span>
+                <span>
+                  AFTER <b>{after}</b>
+                </span>
+                <span>
+                  CHANGE <b>{change > 0 ? "+" : ""}{change}</b>
+                </span>
+              </div>
+            </article>
+          );
+        })}
+      </section>
+    </Shell>
+  );
+}
+
+const pageCopy = {
+  how: [
+    "A clearer way to improve",
+    "From URL to action plan.",
+    "SiteLens validates the address, runs six review passes and translates findings into a weighted report.",
+  ],
+  about: [
+    "Built by Nexora Digital",
+    "Better signals. Better websites.",
+    "Nexora SiteLens makes technical website review approachable for founders, product teams and marketers.",
+  ],
+  privacy: [
+    "Privacy Policy",
+    "Your data, handled clearly.",
+    "Demo-mode history is stored locally in your browser. Live providers should be documented before public launch.",
+  ],
+  terms: [
+    "Terms and Conditions",
+    "Simple terms for a useful tool.",
+    "Automated audits provide informational guidance and cannot replace a complete professional review.",
+  ],
+} as const;
+
+function ContentPage({ kind }: { kind: keyof typeof pageCopy }) {
+  const [tag, title, lead] = pageCopy[kind];
+  return (
+    <Shell>
+      <section className="pageintro compact">
+        <span className="eyebrow">{tag}</span>
+        <h1>{title}</h1>
+        <p>{lead}</p>
+      </section>
+      <section className="prosegrid">
+        <article>
+          <h2>Clear scope</h2>
+          <p>Checks use observable website signals and explain their limits clearly.</p>
+        </article>
+        <article>
+          <h2>Actionable output</h2>
+          <p>Each issue includes its impact, why it matters and a practical recommended fix.</p>
+        </article>
+        <article>
+          <h2>User control</h2>
+          <p>Saved demo reports remain in browser storage and can be deleted at any time.</p>
+        </article>
+      </section>
+    </Shell>
+  );
+}
+
+function NotFound() {
+  return (
+    <Shell>
+      <section className="notfound">
+        <span>404</span>
+        <h1>This signal went quiet.</h1>
+        <p>The page may have moved or never existed.</p>
+        <Link className="button" href="/">
+          Back to homepage
+        </Link>
+      </section>
+    </Shell>
+  );
+}
+
+export default function AuditApp({ view }: { view: View }) {
+  if (view === "home") return <Home />;
+  if (view === "progress") return <Progress />;
+  if (view === "results") return <Results />;
+  if (view === "history") return <History />;
+  if (view === "compare") return <Compare />;
+  if (view === "how" || view === "about" || view === "privacy" || view === "terms") return <ContentPage kind={view} />;
+  return <NotFound />;
+}
