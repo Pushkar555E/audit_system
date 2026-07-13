@@ -7,6 +7,7 @@ import {
   Audit,
   IssueImpact,
   IssueStatus,
+  deterministicNumber,
   normalizeUrl,
   samples,
   scoreLabel,
@@ -69,35 +70,137 @@ function analysisDescription(mode: Audit["mode"]) {
     : "Some findings may be estimated when external measurement services are unavailable. Confirm critical decisions with a detailed professional review.";
 }
 
-function ctaForScore(score: number) {
-  if (score >= 80) {
-    return {
-      text: "Your website has a strong foundation. Nexora Digital can help you refine performance, SEO and conversion details.",
-      label: "Polish My Website",
-    };
-  }
-  if (score >= 50) {
-    return {
-      text: "Your website has several improvement opportunities that may affect visibility, usability and trust.",
-      label: "Create My Improvement Plan",
-    };
-  }
+type NexoraRecommendation = {
+  headline: string;
+  message: string;
+  services: string[];
+  primaryLabel: string;
+  secondaryLabel: string;
+  tone: "strong" | "growth" | "recovery";
+  prefilledMessage: string;
+  weakestCategory: string;
+};
+
+const scoreCopy = {
+  strong: {
+    headlines: [
+      "Strong Foundation. Ready for Refinement.",
+      "Your Website Is Performing Well. Now Optimise the Details.",
+      "A Good Website Can Still Convert Better.",
+      "Your Next Gains Are in the Details.",
+    ],
+    messages: [
+      "Your website has a strong base. Nexora Digital can help refine speed, SEO structure, mobile experience and conversion paths.",
+      "SiteLens found a healthy foundation. The next step is polishing the details that affect trust, clarity and visitor action.",
+      "The report suggests your site is in good shape, with room for sharper technical and conversion improvements.",
+      "A stronger foundation makes optimisation more valuable. Nexora Digital can help improve the details without overbuilding.",
+    ],
+  },
+  growth: {
+    headlines: [
+      "Your Website Has Clear Growth Opportunities.",
+      "Fix the Right Issues Before Spending More on Marketing.",
+      "A Few Strategic Improvements Could Make a Big Difference.",
+      "Your Website Needs a Focused Improvement Plan.",
+    ],
+    messages: [
+      "SiteLens found several issues that may affect visibility, usability and trust. Nexora Digital can prioritise and implement the most valuable fixes.",
+      "Before pushing more traffic to the website, it makes sense to improve the areas that may be weakening visitor confidence.",
+      "Your report shows practical improvement opportunities. A focused plan can help turn those findings into cleaner execution.",
+      "The site is usable, but the findings point to changes that could create a better foundation for SEO and marketing.",
+    ],
+  },
+  recovery: {
+    headlines: [
+      "Your Website Needs Focused Technical Attention.",
+      "Strengthen the Foundation Before Scaling Marketing.",
+      "Critical Issues Should Be Fixed First.",
+      "Your Website Needs a Recovery Plan.",
+    ],
+    messages: [
+      "Important technical and user-experience issues may be limiting performance. Nexora Digital can help rebuild the foundation in a structured way.",
+      "The report points to foundational problems that should be addressed before larger marketing campaigns are scaled.",
+      "SiteLens found issues that deserve focused attention. Nexora Digital can help organise the fixes into a practical recovery plan.",
+      "A stronger technical and user-experience base can make future SEO, ads and content work more reliable.",
+    ],
+  },
+};
+
+const categoryCtas: Record<string, string[]> = {
+  Performance: ["Improve Site Speed", "Optimise Performance", "Plan Speed Fixes"],
+  SEO: ["Improve Search Visibility", "Fix SEO Foundations", "Plan SEO Improvements"],
+  Accessibility: ["Improve Accessibility", "Review Inclusive Design", "Fix Usability Barriers"],
+  Security: ["Review Security Signals", "Plan Technical Protection", "Fix Header Issues"],
+  "Mobile UX": ["Improve Mobile Experience", "Fix Mobile Friction", "Plan Responsive Updates"],
+  "Technical Health": ["Clean Up Technical Issues", "Fix Site Foundations", "Plan Technical Improvements"],
+};
+
+const categoryServiceCombos: Record<string, string[][]> = {
+  Performance: [["Performance Optimisation", "Technical Website Fixes", "Website Design and Redesign"], ["Performance Optimisation", "Mobile Experience Improvements", "Technical Website Fixes"], ["Performance Optimisation", "SEO Foundations", "Technical Website Fixes"]],
+  SEO: [["SEO Foundations", "Technical Website Fixes", "Website Design and Redesign"], ["SEO Foundations", "Performance Optimisation", "Technical Website Fixes"], ["SEO Foundations", "Mobile Experience Improvements", "Website Design and Redesign"]],
+  Accessibility: [["Technical Website Fixes", "Mobile Experience Improvements", "Website Design and Redesign"], ["Mobile Experience Improvements", "Technical Website Fixes", "SEO Foundations"], ["Website Design and Redesign", "Mobile Experience Improvements", "Technical Website Fixes"]],
+  Security: [["Technical Website Fixes", "Performance Optimisation", "Website Design and Redesign"], ["Technical Website Fixes", "SEO Foundations", "Performance Optimisation"], ["Technical Website Fixes", "Mobile Experience Improvements", "Website Design and Redesign"]],
+  "Mobile UX": [["Mobile Experience Improvements", "Website Design and Redesign", "Performance Optimisation"], ["Mobile Experience Improvements", "Technical Website Fixes", "SEO Foundations"], ["Website Design and Redesign", "Mobile Experience Improvements", "Technical Website Fixes"]],
+  "Technical Health": [["Technical Website Fixes", "SEO Foundations", "Performance Optimisation"], ["Technical Website Fixes", "Website Design and Redesign", "Mobile Experience Improvements"], ["Technical Website Fixes", "Performance Optimisation", "SEO Foundations"]],
+};
+
+function getWeakestCategory(audit: Audit) {
+  return [...audit.categories].sort((a, b) => a.score - b.score)[0];
+}
+
+function getTopIssues(audit: Audit) {
+  return audit.issues.filter((issue) => issue.status !== "passed");
+}
+
+function selectDeterministicVariant<T>(seed: string, items: T[]) {
+  return items[deterministicNumber(seed, 0, items.length - 1)];
+}
+
+function buildNexoraRecommendation(audit: Audit): NexoraRecommendation {
+  const weakest = getWeakestCategory(audit);
+  const secondWeakest = [...audit.categories].sort((a, b) => a.score - b.score)[1] ?? weakest;
+  const topIssues = getTopIssues(audit);
+  const topCritical = topIssues.find((issue) => issue.status === "critical") ?? topIssues[0];
+  const criticalCount = audit.issues.filter((issue) => issue.status === "critical").length;
+  const warningCount = audit.issues.filter((issue) => issue.status === "warning").length;
+  const tone = audit.score >= 80 ? "strong" : audit.score >= 50 ? "growth" : "recovery";
+  const seed = `${audit.id}-${displayHost(audit.url)}-${weakest.name}-${audit.score}`;
+  const serviceCombo = selectDeterministicVariant(seed, categoryServiceCombos[weakest.name] ?? categoryServiceCombos["Technical Health"]);
+  const services = serviceCombo.filter((name) => siteConfig.services.some((service) => service.name === name)).slice(0, 3);
+  const headline = selectDeterministicVariant(`${seed}-headline`, scoreCopy[tone].headlines);
+  const baseMessage = selectDeterministicVariant(`${seed}-message`, scoreCopy[tone].messages);
+  const primaryLabel = selectDeterministicVariant(`${seed}-cta`, categoryCtas[weakest.name] ?? ["Get an Improvement Plan"]);
+  const issuePart = topCritical ? ` The main visible issue is "${topCritical.title}".` : "";
+  const message = `${baseMessage} The weakest area is ${weakest.name}, followed by ${secondWeakest.name}.${issuePart}`;
+  const prefilledMessage = `Hi Nexora Digital, I completed a SiteLens audit for ${displayHost(audit.url)}. My score was ${audit.score}, the weakest area was ${weakest.name}, and the report found ${criticalCount} critical issue(s) and ${warningCount} warning(s). I would like help improving the website.`;
   return {
-    text: "Your website needs focused technical and experience improvements before larger marketing campaigns are likely to perform reliably.",
-    label: "Get Expert Website Help",
+    headline,
+    message,
+    services,
+    primaryLabel,
+    secondaryLabel: "Talk to Nexora Digital",
+    tone,
+    prefilledMessage,
+    weakestCategory: weakest.name,
   };
 }
 
-function contactHref(auditUrl?: string, subject = "Nexora SiteLens website improvement enquiry") {
-  const body = auditUrl
-    ? `Hi Nexora Digital,%0D%0AI used SiteLens to review my website and would like help understanding and fixing the results.%0D%0AWebsite: ${encodeURIComponent(auditUrl)}`
-    : "Hi Nexora Digital,%0D%0AI would like help improving my website after reviewing SiteLens.";
-  return `mailto:${siteConfig.contact.email}?subject=${encodeURIComponent(subject)}&body=${body}`;
+function contactHref(auditOrUrl?: Audit | string, subject = "Nexora SiteLens website improvement enquiry") {
+  const body =
+    typeof auditOrUrl === "object"
+      ? buildNexoraRecommendation(auditOrUrl).prefilledMessage
+      : auditOrUrl
+        ? `Hi Nexora Digital, I used SiteLens to review my website and would like help understanding and fixing the results. Website: ${auditOrUrl}`
+        : "Hi Nexora Digital, I would like help improving my website after reviewing SiteLens.";
+  return `mailto:${siteConfig.contact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-function whatsappHref(auditUrl?: string) {
-  if (!siteConfig.contact.whatsapp) return contactHref(auditUrl);
-  const message = `Hi Nexora Digital, I used SiteLens to review my website and would like help understanding and fixing the results. Website: ${auditUrl ?? ""}`;
+function whatsappHref(auditOrUrl?: Audit | string) {
+  const message =
+    typeof auditOrUrl === "object"
+      ? buildNexoraRecommendation(auditOrUrl).prefilledMessage
+      : `Hi Nexora Digital, I used SiteLens to review my website and would like help understanding and fixing the results. Website: ${auditOrUrl ?? ""}`;
+  if (!siteConfig.contact.whatsapp) return contactHref(auditOrUrl);
   return `https://wa.me/${siteConfig.contact.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
 }
 
@@ -269,21 +372,31 @@ function Score({ value, size = "md" }: { value: number; size?: "sm" | "md" | "lg
 }
 
 function ConsultationCTA({ audit, compact = false }: { audit?: Audit; compact?: boolean }) {
-  const copy = ctaForScore(audit?.score ?? 65);
-  const href = contactHref(audit?.url);
+  const recommendation = audit ? buildNexoraRecommendation(audit) : null;
+  const href = contactHref(audit);
   return (
-    <section className={compact ? "consult-card compact" : "consult-card"}>
+    <section className={compact ? `consult-card compact ${recommendation?.tone ?? ""}` : `consult-card ${recommendation?.tone ?? ""}`}>
       <div>
-        <span className="eyebrow">Nexora Digital Support</span>
-        <h2>{compact ? "Need help implementing this fix?" : siteConfig.consultation.title}</h2>
-        <p>{audit ? copy.text : siteConfig.consultation.description}</p>
+        <span className="eyebrow">{compact ? "Need help implementing these fixes?" : "Recommended next step"}</span>
+        <h2>{recommendation ? recommendation.headline : siteConfig.consultation.title}</h2>
+        <p>{recommendation ? recommendation.message : siteConfig.consultation.description}</p>
+        {recommendation && (
+          <div className="service-chips" aria-label="Recommended Nexora Digital services">
+            {recommendation.services.map((service) => (
+              <span key={service}>{service}</span>
+            ))}
+          </div>
+        )}
       </div>
       <div className="consult-actions">
         <a className="button" href={href} onClick={() => trackEvent("consultation_cta_clicked", { source: "email" })}>
-          {audit ? copy.label : siteConfig.consultation.primaryLabel}
+          {recommendation ? recommendation.primaryLabel : siteConfig.consultation.primaryLabel}
         </a>
-        <a className="button secondary" href={whatsappHref(audit?.url)} onClick={() => trackEvent("whatsapp_clicked")}>
-          {siteConfig.consultation.secondaryLabel}
+        <a className="button secondary" href={whatsappHref(audit)} onClick={() => trackEvent("whatsapp_clicked")}>
+          {recommendation ? recommendation.secondaryLabel : siteConfig.consultation.secondaryLabel}
+        </a>
+        <a className="text-cta" href={siteConfig.nexoraUrl} target="_blank" rel="noopener noreferrer">
+          Visit Nexora Digital
         </a>
       </div>
     </section>
@@ -408,15 +521,17 @@ function NexoraMarketingSection() {
 }
 
 function RelevantServices({ audit }: { audit: Audit }) {
-  const issueCategories = new Set(audit.issues.filter((issue) => issue.status !== "passed").map((issue) => issue.category));
-  const services = siteConfig.services.filter((service) => service.tags.some((tag) => issueCategories.has(tag))).slice(0, 3);
+  const recommendation = buildNexoraRecommendation(audit);
+  const services = recommendation.services
+    .map((name) => siteConfig.services.find((service) => service.name === name))
+    .filter(Boolean) as typeof siteConfig.services[number][];
   return (
     <section className="relevant-services">
       <span className="eyebrow">Recommended based on your report</span>
       <h2>Relevant Nexora Digital services</h2>
       <div className="service-grid small">
         {services.map((service) => (
-          <a key={service.name} href={contactHref(audit.url)} onClick={() => trackEvent("nexora_service_clicked", { service: service.name })}>
+          <a key={service.name} href={contactHref(audit)} onClick={() => trackEvent("nexora_service_clicked", { service: service.name })}>
             <b>{service.name}</b>
             <span>{service.description}</span>
           </a>
@@ -456,8 +571,8 @@ function StickyConsultationBar({ audit }: { audit: Audit }) {
         ×
       </button>
       <span>Want help fixing these issues?</span>
-      <a href={contactHref(audit.url)}>Get an Improvement Plan</a>
-      <a href={whatsappHref(audit.url)}>Contact Nexora</a>
+      <a href={contactHref(audit)}>Get Improvement Plan</a>
+      <a href={whatsappHref(audit)}>Contact Nexora</a>
     </aside>
   );
 }
@@ -467,6 +582,7 @@ function Home() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const recent = useMemo(() => readHistory().slice(0, 3), []);
+  const isValidUrl = Boolean(normalizeUrl(url));
 
   function startAudit() {
     if (busy) return;
@@ -496,10 +612,10 @@ function Home() {
           Analyse performance, SEO, accessibility, mobile usability, technical health and security signals, then get
           clear priorities for improving your website.
         </p>
-        <div id="audit" className="auditbox">
+        <div id="audit" className={`auditbox ${error ? "invalid" : ""} ${isValidUrl ? "valid" : ""}`}>
           <label htmlFor="url">Website address</label>
           <div className="urlrow">
-            <span aria-hidden="true">⌁</span>
+            <span className="url-icon" aria-hidden="true">{isValidUrl ? "✓" : "⌁"}</span>
             <input
               id="url"
               value={url}
@@ -513,7 +629,7 @@ function Home() {
               aria-invalid={Boolean(error)}
             />
             <button disabled={busy} onClick={startAudit}>
-              {busy ? <span className="loading-dot">Analysing</span> : "Audit My Website →"}
+              {busy ? <span className="loading-dot">Analysing Website</span> : "Audit My Website →"}
             </button>
           </div>
           {error && (
@@ -727,7 +843,7 @@ function Progress() {
           </div>
         </div>
         <span className="eyebrow">Analysis progress</span>
-        <h1>{stages[stage]}</h1>
+        <h1 aria-live="polite">{stages[stage]}</h1>
         <p>
           Reviewing <b>{displayHost(auditUrl)}</b>. This client-side progress flow follows the audit workflow while
           SiteLens prepares the report.
@@ -771,6 +887,8 @@ function Results() {
   const [category, setCategory] = useState("all");
   const [impact, setImpact] = useState<IssueImpact | "all">("all");
   const [query, setQuery] = useState("");
+  const [actionStatus, setActionStatus] = useState("");
+  const [copiedIssue, setCopiedIssue] = useState("");
   const issues = audit.issues.filter(
     (issue) =>
       (status === "all" || issue.status === status) &&
@@ -784,15 +902,21 @@ function Results() {
     await navigator.clipboard.writeText(
       `Nexora SiteLens report ${audit.id}: ${audit.url} scored ${audit.score}/100 (${scoreLabel(audit.score)}). Top recommendation: ${audit.issues.find((issue) => issue.status !== "passed")?.title ?? "Keep monitoring the site."}`,
     );
+    setActionStatus("Summary copied");
+    window.setTimeout(() => setActionStatus(""), 1800);
   }
 
   async function copyIssue(issue: Audit["issues"][number]) {
     await navigator.clipboard.writeText(`${issue.title}: ${issue.fix}`);
+    setCopiedIssue(issue.id);
+    window.setTimeout(() => setCopiedIssue(""), 1500);
   }
 
   function shareReport() {
     void navigator.clipboard.writeText(`${window.location.origin}/results?id=${audit.id}`);
     trackEvent("report_shared");
+    setActionStatus("Report link copied");
+    window.setTimeout(() => setActionStatus(""), 1800);
   }
 
   return (
@@ -816,11 +940,12 @@ function Results() {
         <div className="reportactions">
           <button onClick={copySummary}>Copy summary</button>
           <button onClick={() => (trackEvent("report_printed"), window.print())}>Download / print PDF</button>
-          <button onClick={() => saveAudit(audit)}>Save report</button>
+          <button onClick={() => (saveAudit(audit), setActionStatus("Report saved"), window.setTimeout(() => setActionStatus(""), 1800))}>Save report</button>
           <button onClick={shareReport}>Share report</button>
           <Link className="button secondary" href="/audit-progress">
             Rerun audit
           </Link>
+          <span className="action-status" aria-live="polite">{actionStatus}</span>
         </div>
       </section>
       <section className="report">
@@ -878,7 +1003,7 @@ function Results() {
                 <p><strong>Recommended action:</strong> {item.fix}</p>
                 <p><strong>Expected benefit:</strong> A clearer, faster or more trustworthy website experience.</p>
                 {item.status === "critical" && (
-                  <a className="issue-help" href={contactHref(audit.url)}>
+                    <a className="issue-help" href={contactHref(audit)}>
                     Discuss This Issue
                   </a>
                 )}
@@ -954,8 +1079,8 @@ function Results() {
                     {item.complexity ?? "Moderate Work"}
                   </p>
                   <p className="issue-actions">
-                    <button type="button" onClick={() => copyIssue(item)}>Copy recommendation</button>
-                    {item.status === "critical" && <a href={contactHref(audit.url)}>Get Help Fixing This</a>}
+                    <button type="button" onClick={() => copyIssue(item)}>{copiedIssue === item.id ? "✓ Copied" : "Copy Fix"}</button>
+                    {(item.status === "critical" || item.impact === "High") && <a href={contactHref(audit)}>Discuss This Issue with Nexora</a>}
                   </p>
                 </div>
               </details>
