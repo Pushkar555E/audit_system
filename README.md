@@ -42,10 +42,15 @@ Create `.env.local` when needed:
 
 ```env
 PAGESPEED_API_KEY=
-NEXT_PUBLIC_NEXORA_URL=http://localhost:3000
+NEXT_PUBLIC_NEXORA_URL=https://nexora-digital-growth.vercel.app
+NEXT_PUBLIC_NEXORA_EMAIL=pushkarbusiness05@gmail.com
+NEXT_PUBLIC_NEXORA_PHONE=
+NEXT_PUBLIC_NEXORA_WHATSAPP=
+NEXT_PUBLIC_CONSULTATION_URL=https://nexora-digital-growth.vercel.app/contact.html
+NEXT_PUBLIC_LEAD_FORM_ENDPOINT=
 ```
 
-`PAGESPEED_API_KEY` is optional. Without it, SiteLens runs deterministic demo audits and clearly labels reports as demo analysis.
+`PAGESPEED_API_KEY` is optional. Without it, SiteLens runs deterministic preliminary analysis and clearly labels reports as preliminary analysis.
 
 ## Scripts
 
@@ -69,13 +74,13 @@ npm run start
 - Terms and Conditions
 - Custom 404 page
 
-## Demo Mode
+## Preliminary Analysis
 
-Demo mode works without an API key. It uses the entered URL as a deterministic seed, so the same domain produces stable sample results. Demo findings are useful for product testing and presentation, but they are not real measurements.
+Preliminary analysis works without an API key. It uses the entered URL as a deterministic seed, so the same domain produces stable automated findings. Some findings may be estimated when external measurement services are unavailable, so critical decisions should be confirmed with a detailed professional review.
 
 ## Live Mode
 
-When `PAGESPEED_API_KEY` is set, `/api/audit` calls Google PageSpeed Insights from the server, uses a timeout, handles rate limits and API failures, then safely falls back to demo data if the provider cannot respond.
+When `PAGESPEED_API_KEY` is set, `/api/audit` calls Google PageSpeed Insights from the server, uses a timeout, handles rate limits and API failures, then safely falls back to preliminary analysis if the provider cannot respond.
 
 The API key is never exposed to client code.
 

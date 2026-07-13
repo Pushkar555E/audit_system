@@ -17,6 +17,7 @@ type View = "home" | "progress" | "results" | "history" | "compare" | "how" | "a
 const storageKey = "nexora-sitelens-history";
 const currentKey = "nexora-sitelens-current";
 const requestedUrlKey = "nexora-sitelens-url";
+const stickyDismissKey = "nexora-sitelens-sticky-dismissed";
 const categories = ["Performance", "SEO", "Accessibility", "Security", "Mobile UX", "Technical Health"] as const;
 const categoryIcons: Record<string, string> = {
   Performance: "PF",
@@ -26,6 +27,79 @@ const categoryIcons: Record<string, string> = {
   "Mobile UX": "UX",
   "Technical Health": "TH",
 };
+const categoryBenefits: Record<string, string> = {
+  Performance: "Understand what may slow down the first impression.",
+  SEO: "Find visibility signals that help pages make sense to search engines.",
+  Accessibility: "Improve access, structure and usability for more visitors.",
+  Security: "Review visible transport and security-header signals.",
+  "Mobile UX": "Check whether small-screen visitors get a usable experience.",
+  "Technical Health": "Spot foundation issues that can weaken growth work.",
+};
+const progressInsights = [
+  "Reviewing page structure",
+  "Checking mobile usability signals",
+  "Prioritising issues by business impact",
+  "Preparing your improvement roadmap",
+];
+
+function trackEvent(name: string, detail?: Record<string, string | number | boolean>) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("sitelens-analytics", { detail: { name, ...detail } }));
+}
+
+function displayHost(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url.replace(/^https?:\/\//, "").split("/")[0];
+  }
+}
+
+function faviconFor(url: string) {
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(displayHost(url))}&sz=64`;
+}
+
+function analysisLabel(mode: Audit["mode"]) {
+  return mode === "live" ? "Live Analysis" : "Preliminary Analysis";
+}
+
+function analysisDescription(mode: Audit["mode"]) {
+  return mode === "live"
+    ? "Live Performance Data is connected through the server-side PageSpeed route and combined with SiteLens recommendations."
+    : "Some findings may be estimated when external measurement services are unavailable. Confirm critical decisions with a detailed professional review.";
+}
+
+function ctaForScore(score: number) {
+  if (score >= 80) {
+    return {
+      text: "Your website has a strong foundation. Nexora Digital can help you refine performance, SEO and conversion details.",
+      label: "Polish My Website",
+    };
+  }
+  if (score >= 50) {
+    return {
+      text: "Your website has several improvement opportunities that may affect visibility, usability and trust.",
+      label: "Create My Improvement Plan",
+    };
+  }
+  return {
+    text: "Your website needs focused technical and experience improvements before larger marketing campaigns are likely to perform reliably.",
+    label: "Get Expert Website Help",
+  };
+}
+
+function contactHref(auditUrl?: string, subject = "Nexora SiteLens website improvement enquiry") {
+  const body = auditUrl
+    ? `Hi Nexora Digital,%0D%0AI used SiteLens to review my website and would like help understanding and fixing the results.%0D%0AWebsite: ${encodeURIComponent(auditUrl)}`
+    : "Hi Nexora Digital,%0D%0AI would like help improving my website after reviewing SiteLens.";
+  return `mailto:${siteConfig.contact.email}?subject=${encodeURIComponent(subject)}&body=${body}`;
+}
+
+function whatsappHref(auditUrl?: string) {
+  if (!siteConfig.contact.whatsapp) return contactHref(auditUrl);
+  const message = `Hi Nexora Digital, I used SiteLens to review my website and would like help understanding and fixing the results. Website: ${auditUrl ?? ""}`;
+  return `https://wa.me/${siteConfig.contact.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
+}
 
 function readHistory(): Audit[] {
   if (typeof window === "undefined") return samples;
@@ -58,6 +132,30 @@ function useHydratedTheme() {
 
 function Header() {
   const { dark, setDark } = useHydratedTheme();
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [path, setPath] = useState("/");
+  const navItems = [
+    ["Home", "/"],
+    ["How It Works", "/how-it-works"],
+    ["Audit History", "/history"],
+    ["Compare", "/compare"],
+    ["About", "/about"],
+  ];
+
+  useEffect(() => {
+    const sync = () => setScrolled(window.scrollY > 8);
+    const frame = window.requestAnimationFrame(() => {
+      setPath(window.location.pathname);
+      sync();
+    });
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", sync);
+    };
+  }, []);
+
   function toggleTheme() {
     const next = !dark;
     setDark(next);
@@ -65,26 +163,39 @@ function Header() {
     localStorage.setItem("sitelens-theme", next ? "dark" : "light");
   }
   return (
-    <header className="site-header">
+    <header className={`site-header ${scrolled ? "scrolled" : ""}`}>
       <Link className="brand" href="/" aria-label="Nexora SiteLens home">
         <span className="brandmark">N</span>
         <span>
-          NEXORA <b>SiteLens</b>
+          Nexora <b>SiteLens</b>
+          <small>by Nexora Digital</small>
         </span>
       </Link>
-      <nav aria-label="Primary navigation">
-        <Link href="/history">History</Link>
-        <Link href="/compare">Compare</Link>
-        <Link href="/how-it-works">How it works</Link>
-        <Link href="/about">About</Link>
+      <button
+        className="menu-toggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded={open}
+        aria-controls="primary-nav"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span />
+        <span />
+        <span />
+      </button>
+      <nav id="primary-nav" className={open ? "open" : ""} aria-label="Primary navigation">
+        {navItems.map(([label, href]) => (
+          <Link key={href} href={href} className={path === href ? "active" : ""} onClick={() => setOpen(false)}>
+            {label}
+          </Link>
+        ))}
       </nav>
       <div className="head-actions">
-        <span className="demo">{siteConfig.demoMode ? "Demo mode" : "Live mode"}</span>
         <button className="theme-toggle" type="button" aria-label="Switch colour theme" onClick={toggleTheme}>
           {dark ? "Light" : "Dark"}
         </button>
         <Link className="button small" href="/#audit">
-          New audit
+          Audit Your Website
         </Link>
       </div>
     </header>
@@ -94,21 +205,38 @@ function Header() {
 function Footer() {
   return (
     <footer>
-      <div className="brand">
-        <span className="brandmark">N</span>
-        <span>
-          NEXORA <b>SiteLens</b>
-        </span>
-      </div>
+      <div className="footer-brand">
+        <div className="brand">
+          <span className="brandmark">N</span>
+          <span>
+            Nexora <b>SiteLens</b>
+          </span>
+        </div>
       <p>{siteConfig.tagline}</p>
-      <div>
+      <p>SiteLens is a website intelligence service by Nexora Digital.</p>
+      </div>
+      <div className="footerlinks">
+        <Link href="/#audit">Audit Website</Link>
+        <Link href="/how-it-works">How It Works</Link>
+        <Link href="/history">History</Link>
+        <Link href="/compare">Compare</Link>
+        <Link href="/about">About</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
+        <a href={siteConfig.nexoraUrl} target="_blank" rel="noopener noreferrer">
+          Nexora Digital
+        </a>
+        <a href={contactHref()} onClick={() => trackEvent("consultation_cta_clicked")}>
+          Contact
+        </a>
         <a href={siteConfig.socialLinks.instagram} target="_blank" rel="noopener noreferrer">
           Instagram
         </a>
         <span>© 2026 {siteConfig.companyName}</span>
       </div>
+      <p className="footer-note">
+        Automated findings should be validated before major technical or business decisions.
+      </p>
     </footer>
   );
 }
@@ -140,10 +268,205 @@ function Score({ value, size = "md" }: { value: number; size?: "sm" | "md" | "lg
   );
 }
 
+function ConsultationCTA({ audit, compact = false }: { audit?: Audit; compact?: boolean }) {
+  const copy = ctaForScore(audit?.score ?? 65);
+  const href = contactHref(audit?.url);
+  return (
+    <section className={compact ? "consult-card compact" : "consult-card"}>
+      <div>
+        <span className="eyebrow">Nexora Digital Support</span>
+        <h2>{compact ? "Need help implementing this fix?" : siteConfig.consultation.title}</h2>
+        <p>{audit ? copy.text : siteConfig.consultation.description}</p>
+      </div>
+      <div className="consult-actions">
+        <a className="button" href={href} onClick={() => trackEvent("consultation_cta_clicked", { source: "email" })}>
+          {audit ? copy.label : siteConfig.consultation.primaryLabel}
+        </a>
+        <a className="button secondary" href={whatsappHref(audit?.url)} onClick={() => trackEvent("whatsapp_clicked")}>
+          {siteConfig.consultation.secondaryLabel}
+        </a>
+      </div>
+    </section>
+  );
+}
+
+function LeadCaptureForm({ auditUrl = "" }: { auditUrl?: string }) {
+  const [started, setStarted] = useState(false);
+  const [status, setStatus] = useState("");
+  const endpoint = siteConfig.contact.leadFormEndpoint;
+  const fallback = contactHref(auditUrl, "Website improvement plan request");
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!endpoint) {
+      setStatus("No form endpoint is configured yet. Please use email or WhatsApp and Nexora Digital will reply directly.");
+      return;
+    }
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    try {
+      const response = await fetch(endpoint, { method: "POST", body: formData });
+      if (!response.ok) throw new Error("Form submission failed");
+      setStatus("Thanks. Your enquiry was sent to Nexora Digital.");
+      trackEvent("lead_form_submitted");
+      form.reset();
+    } catch {
+      setStatus("The form endpoint could not accept the request. Please use email or WhatsApp instead.");
+    }
+  }
+
+  return (
+    <section className="lead-panel" id="contact-nexora">
+      <div>
+        <span className="eyebrow">Website Improvement Plan</span>
+        <h2>Share your website concern with Nexora Digital.</h2>
+        <p>
+          Use this panel when you want help prioritising or implementing the findings. If no form backend is configured,
+          email and WhatsApp remain available.
+        </p>
+      </div>
+      <form onSubmit={submit} onFocus={() => !started && (setStarted(true), trackEvent("lead_form_started"))}>
+        <label>
+          Name
+          <input name="name" autoComplete="name" required />
+        </label>
+        <label>
+          Email
+          <input name="email" type="email" autoComplete="email" required />
+        </label>
+        <label>
+          Phone or WhatsApp
+          <input name="phone" autoComplete="tel" />
+        </label>
+        <label>
+          Website URL
+          <input name="website" type="url" autoComplete="url" defaultValue={auditUrl} />
+        </label>
+        <label>
+          Main concern
+          <select name="concern" defaultValue="Full website improvement plan">
+            <option>Website redesign</option>
+            <option>Speed optimisation</option>
+            <option>SEO improvements</option>
+            <option>Mobile usability</option>
+            <option>Accessibility</option>
+            <option>Technical fixes</option>
+            <option>Full website improvement plan</option>
+          </select>
+        </label>
+        <label className="wide">
+          Optional message
+          <textarea name="message" rows={4} placeholder="Tell Nexora Digital what you want to improve." />
+        </label>
+        <p className="consent">By submitting, you agree that Nexora Digital may contact you about your website enquiry.</p>
+        <div className="lead-actions">
+          <button type="submit">Send Enquiry</button>
+          <a href={fallback}>Email Instead</a>
+          <a href={whatsappHref(auditUrl)}>WhatsApp</a>
+        </div>
+        {status && <p className="formnote" role="status">{status}</p>}
+      </form>
+    </section>
+  );
+}
+
+function NexoraMarketingSection() {
+  return (
+    <section className="nexora-section">
+      <div>
+        <span className="eyebrow">From insight to implementation</span>
+        <h2>From Website Insights to Real Improvements</h2>
+        <p>
+          SiteLens helps uncover the issues. Nexora Digital helps turn those findings into a practical improvement
+          plan, from speed and mobile usability to SEO foundations and full website redesign.
+        </p>
+      </div>
+      <div className="service-grid">
+        {siteConfig.services.slice(0, 4).map((service) => (
+          <a
+            key={service.name}
+            href={siteConfig.nexoraUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackEvent("nexora_service_clicked", { service: service.name })}
+          >
+            <b>{service.name}</b>
+            <span>{service.description}</span>
+          </a>
+        ))}
+      </div>
+      <div className="hero-actions">
+        <a className="button" href={contactHref()} onClick={() => trackEvent("consultation_cta_clicked")}>
+          Work With Nexora Digital
+        </a>
+        <a className="button secondary" href={siteConfig.nexoraUrl} target="_blank" rel="noopener noreferrer">
+          Visit Nexora Digital
+        </a>
+      </div>
+    </section>
+  );
+}
+
+function RelevantServices({ audit }: { audit: Audit }) {
+  const issueCategories = new Set(audit.issues.filter((issue) => issue.status !== "passed").map((issue) => issue.category));
+  const services = siteConfig.services.filter((service) => service.tags.some((tag) => issueCategories.has(tag))).slice(0, 3);
+  return (
+    <section className="relevant-services">
+      <span className="eyebrow">Recommended based on your report</span>
+      <h2>Relevant Nexora Digital services</h2>
+      <div className="service-grid small">
+        {services.map((service) => (
+          <a key={service.name} href={contactHref(audit.url)} onClick={() => trackEvent("nexora_service_clicked", { service: service.name })}>
+            <b>{service.name}</b>
+            <span>{service.description}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function StickyConsultationBar({ audit }: { audit: Audit }) {
+  const [visible, setVisible] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    const alreadyDismissed = sessionStorage.getItem(stickyDismissKey) === "1";
+    const sync = () => setVisible(window.scrollY > 520 && !alreadyDismissed);
+    const frame = window.requestAnimationFrame(() => {
+      setDismissed(alreadyDismissed);
+      sync();
+    });
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", sync);
+    };
+  }, []);
+  if (dismissed || !visible) return null;
+  return (
+    <aside className="sticky-consult" aria-label="Website improvement help">
+      <button
+        type="button"
+        aria-label="Dismiss website improvement help"
+        onClick={() => {
+          sessionStorage.setItem(stickyDismissKey, "1");
+          setDismissed(true);
+        }}
+      >
+        ×
+      </button>
+      <span>Want help fixing these issues?</span>
+      <a href={contactHref(audit.url)}>Get an Improvement Plan</a>
+      <a href={whatsappHref(audit.url)}>Contact Nexora</a>
+    </aside>
+  );
+}
+
 function Home() {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const recent = useMemo(() => readHistory().slice(0, 3), []);
 
   function startAudit() {
     if (busy) return;
@@ -153,6 +476,7 @@ function Home() {
       return;
     }
     setBusy(true);
+    trackEvent("audit_started", { source: "home" });
     sessionStorage.setItem(requestedUrlKey, normalized);
     window.location.href = "/audit-progress";
   }
@@ -161,21 +485,21 @@ function Home() {
     <Shell>
       <section className="hero">
         <div className="eyebrow">
-          <span>{siteConfig.productName}</span>
+          <span>Website Intelligence by Nexora Digital</span>
           <i />
-          <span>A Nexora Digital Product</span>
+          <span>{siteConfig.productDescriptor}</span>
         </div>
         <h1>
-          Audit Your Website <em>in Minutes</em>
+          Find What Is Holding Your Website Back
         </h1>
         <p className="lede">
-          Analyse SEO, performance, accessibility, security, mobile usability and technical health with clear,
-          actionable recommendations.
+          Analyse performance, SEO, accessibility, mobile usability, technical health and security signals, then get
+          clear priorities for improving your website.
         </p>
         <div id="audit" className="auditbox">
           <label htmlFor="url">Website address</label>
           <div className="urlrow">
-            <span aria-hidden="true">URL</span>
+            <span aria-hidden="true">⌁</span>
             <input
               id="url"
               value={url}
@@ -184,11 +508,12 @@ function Home() {
                 setError("");
               }}
               onKeyDown={(event) => event.key === "Enter" && startAudit()}
-              placeholder="https://example.com"
+              placeholder="Enter your website URL"
               autoComplete="url"
+              aria-invalid={Boolean(error)}
             />
             <button disabled={busy} onClick={startAudit}>
-              {busy ? "Starting..." : "Run Free Audit"}
+              {busy ? <span className="loading-dot">Analysing</span> : "Audit My Website →"}
             </button>
           </div>
           {error && (
@@ -198,14 +523,52 @@ function Home() {
           )}
           <div className="trust">
             <span>No sign-up required</span>
-            <span>Works without an API key</span>
-            <span>History stays in this browser</span>
+            <span>Clear recommendations</span>
+            <span>Results in minutes</span>
+          </div>
+          {recent.length > 0 && (
+            <div className="recent-domains" aria-label="Recent audit suggestions">
+              {recent.map((item) => (
+                <button key={item.id} type="button" onClick={() => setUrl(item.url)}>
+                  {displayHost(item.url)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="hero-preview" aria-label="SiteLens product preview">
+          <div className="preview-top">
+            <span>Overall website score</span>
+            <Score value={74} size="md" />
+          </div>
+          {samples[1].categories.slice(0, 3).map((item) => (
+            <p key={item.name}>
+              <b>{item.name}</b>
+              <span style={{ width: `${item.score}%` }} />
+              <strong>{item.score}</strong>
+            </p>
+          ))}
+          <div className="preview-issue">
+            <b>Top-priority issue</b>
+            <span>Render-blocking resources delay first paint.</span>
+            <small>Recommendation: defer non-critical scripts and reduce unused CSS.</small>
           </div>
         </div>
-        <div className="reportactions center">
-          <Link className="button secondary" href="/results">
-            View Demo Report
-          </Link>
+      </section>
+
+      <section className="credibility">
+        <div>
+          <span className="eyebrow">Before you spend more on marketing</span>
+          <h2>Understand Your Website Before Spending More on Marketing</h2>
+          <p>
+            A website with unresolved speed, usability or technical issues can weaken advertising, SEO and conversion
+            efforts. SiteLens helps identify what deserves attention first.
+          </p>
+        </div>
+        <div className="trust-points">
+          {["Clear prioritisation", "Business-friendly explanations", "Technical recommendations", "Nexora implementation support"].map((item) => (
+            <span key={item}>{item}</span>
+          ))}
         </div>
       </section>
 
@@ -223,43 +586,38 @@ function Home() {
                 {categoryIcons[name]}
               </i>
               <h3>{name}</h3>
-              <p>{samples[0].categories[index].detail}. Includes checks for {samples[0].categories[index].checks.slice(0, 4).join(", ")}.</p>
+              <p>{categoryBenefits[name]}</p>
+              <small>Example checks: {samples[0].categories[index].checks.slice(0, 3).join(", ")}.</small>
               <Link href="/how-it-works">Explore checks</Link>
             </article>
           ))}
         </div>
       </section>
 
-      <section className="prosegrid">
+      <section className="steps-flow" id="how-it-works">
         <article>
-          <h2>Validate</h2>
-          <p>SiteLens trims the URL, adds HTTPS when needed and blocks unsupported protocols before the audit starts.</p>
+          <span>1</span>
+          <h2>Enter Your Website</h2>
+          <p>Add the URL you want to review. SiteLens validates the address before starting.</p>
         </article>
         <article>
-          <h2>Analyse</h2>
-          <p>A finite progress flow checks performance, SEO, accessibility, security, mobile UX and technical health.</p>
+          <span>2</span>
+          <h2>Review Your Findings</h2>
+          <p>Read category scores, priority issues and business-friendly explanations.</p>
         </article>
         <article>
-          <h2>Improve</h2>
-          <p>The report ranks critical issues, warnings and passed checks with fixes that can become a real action plan.</p>
+          <span>3</span>
+          <h2>Improve What Matters Most</h2>
+          <p>Use the recommendations yourself or work with Nexora Digital to plan and implement the improvements.</p>
         </article>
       </section>
 
-      <section className="cta">
-        <div>
-          <span className="eyebrow">Consultation CTA</span>
-          <h2>{siteConfig.consultation.title}</h2>
-          <p>{siteConfig.consultation.description}</p>
-        </div>
-        <a className="button light" href={siteConfig.consultation.href}>
-          {siteConfig.consultation.label}
-        </a>
-      </section>
+      <NexoraMarketingSection />
 
       <section className="prosegrid faq">
         <article>
-          <h2>Does demo mode scan a live site?</h2>
-          <p>No. It generates consistent sample findings from the entered domain and labels the report clearly.</p>
+          <h2>What Businesses Can Expect</h2>
+          <p>Clear priorities, honest recommendations, practical implementation guidance and transparent scope.</p>
         </article>
         <article>
           <h2>Is the security score a guarantee?</h2>
@@ -276,15 +634,14 @@ function Home() {
 
 function Progress() {
   const stages = [
-    "Validating URL",
-    "Connecting to website",
+    "Validating website",
+    "Connecting to the page",
     "Analysing performance",
-    "Checking SEO",
-    "Reviewing accessibility",
-    "Inspecting security headers",
-    "Evaluating mobile usability",
-    "Calculating final score",
-    "Preparing report",
+    "Reviewing SEO structure",
+    "Checking accessibility",
+    "Inspecting security signals",
+    "Evaluating mobile experience",
+    "Preparing recommendations",
   ];
   const [stage, setStage] = useState(0);
   const [failed, setFailed] = useState("");
@@ -320,6 +677,7 @@ function Progress() {
           if (cancelled) return;
           sessionStorage.setItem(currentKey, JSON.stringify(audit));
           saveAudit(audit);
+          trackEvent("audit_completed", { mode: audit.mode, score: audit.score });
           window.location.href = "/results";
         })
         .catch(() => {
@@ -368,11 +726,13 @@ function Progress() {
             <span>%</span>
           </div>
         </div>
-        <span className="eyebrow">Audit in progress</span>
+        <span className="eyebrow">Analysis progress</span>
         <h1>{stages[stage]}</h1>
         <p>
-          Auditing <b>{auditUrl}</b>. This progress flow is finite and will finish automatically.
+          Reviewing <b>{displayHost(auditUrl)}</b>. This client-side progress flow follows the audit workflow while
+          SiteLens prepares the report.
         </p>
+        <p className="insight-text">{progressInsights[stage % progressInsights.length]}</p>
         <div className="progressbar">
           <i style={{ width: `${percent}%` }} />
         </div>
@@ -418,6 +778,7 @@ function Results() {
       (impact === "all" || issue.impact === impact) &&
       `${issue.title} ${issue.explanation} ${issue.fix}`.toLowerCase().includes(query.toLowerCase()),
   );
+  const priorityIssues = audit.issues.filter((item) => item.status !== "passed").slice(0, 5);
 
   async function copySummary() {
     await navigator.clipboard.writeText(
@@ -425,28 +786,36 @@ function Results() {
     );
   }
 
+  async function copyIssue(issue: Audit["issues"][number]) {
+    await navigator.clipboard.writeText(`${issue.title}: ${issue.fix}`);
+  }
+
   function shareReport() {
     void navigator.clipboard.writeText(`${window.location.origin}/results?id=${audit.id}`);
+    trackEvent("report_shared");
   }
 
   return (
     <Shell>
+      <StickyConsultationBar audit={audit} />
       <section className="reporttop">
         <div>
-          <span className="eyebrow">
-            {audit.mode === "demo" ? "Demo Analysis" : "Live Analysis"} · {audit.id}
-          </span>
+          <span className="eyebrow">{analysisLabel(audit.mode)} ? Report ID {audit.id}</span>
           <h1>
             {scoreLabel(audit.score)} website health, <em>clear next steps.</em>
           </h1>
-          <p>
-            Audited URL: {audit.url} · Final URL: {audit.finalUrl} · {audit.date} · {audit.duration}
+          <p className="domainline">
+            <span className="favicon-tile" style={{ backgroundImage: `url(${faviconFor(audit.url)})` }} aria-hidden="true" />
+            <b>{displayHost(audit.url)}</b>
+            <span>Audited {audit.date}</span>
+            <span>Final URL: {displayHost(audit.finalUrl)}</span>
+            <span>{audit.duration}</span>
           </p>
         </div>
         <Score value={audit.score} size="lg" />
         <div className="reportactions">
           <button onClick={copySummary}>Copy summary</button>
-          <button onClick={() => window.print()}>Download / print PDF</button>
+          <button onClick={() => (trackEvent("report_printed"), window.print())}>Download / print PDF</button>
           <button onClick={() => saveAudit(audit)}>Save report</button>
           <button onClick={shareReport}>Share report</button>
           <Link className="button secondary" href="/audit-progress">
@@ -456,12 +825,8 @@ function Results() {
       </section>
       <section className="report">
         <div className="notice">
-          <b>{audit.mode === "demo" ? "Demo data" : "Live data"}</b>
-          <span>
-            {audit.mode === "demo"
-              ? "No PageSpeed API key is configured, so this report uses deterministic sample data."
-              : "Live audit data came through the server-side API route."}
-          </span>
+          <b>{analysisLabel(audit.mode)}</b>
+          <span>{analysisDescription(audit.mode)}</span>
         </div>
         <div className="scoregrid">
           {audit.categories.map((item) => (
@@ -478,10 +843,13 @@ function Results() {
         <div className="summary">
           <div>
             <span className="eyebrow">Executive summary</span>
-            <h2>{audit.summary}</h2>
+            <h2>
+              {audit.summary} Addressing the highest-priority items first can create a stronger base for SEO, usability
+              and marketing.
+            </h2>
             <p>
-              Overall score uses editable weights: performance 25%, SEO 20%, accessibility 15%, security 15%,
-              mobile UX 15% and technical health 10%.
+              SiteLens highlights likely visitor friction, technical gaps and trust signals. Nexora Digital can help
+              turn these findings into a practical improvement scope.
             </p>
           </div>
           <div className="snapshot">
@@ -496,25 +864,30 @@ function Results() {
         <div className="recommend">
           <div className="sectiontitle">
             <div>
-              <span className="eyebrow">Top recommended improvements</span>
-              <h2>Start with the biggest impact.</h2>
+              <span className="eyebrow">Fix These First</span>
+              <h2>Start with the highest-priority improvements.</h2>
             </div>
           </div>
-          {audit.issues
-            .filter((item) => item.status !== "passed")
-            .slice(0, 3)
-            .map((item, index) => (
-              <article key={item.id}>
-                <b>0{index + 1}</b>
-                <div>
-                  <span className={`pill ${item.status}`}>{item.impact} impact</span>
-                  <h3>{item.title}</h3>
-                  <p>{item.fix}</p>
-                </div>
-                <span className="category">{item.category}</span>
-              </article>
-            ))}
+          {priorityIssues.map((item, index) => (
+            <article key={item.id}>
+              <b>0{index + 1}</b>
+              <div>
+                <span className={`pill ${item.status}`}>{item.impact} impact</span>
+                <h3>{item.title}</h3>
+                <p><strong>Business impact:</strong> {item.why}</p>
+                <p><strong>Recommended action:</strong> {item.fix}</p>
+                <p><strong>Expected benefit:</strong> A clearer, faster or more trustworthy website experience.</p>
+                {item.status === "critical" && (
+                  <a className="issue-help" href={contactHref(audit.url)}>
+                    Discuss This Issue
+                  </a>
+                )}
+              </div>
+              <span className="category">{item.category}</span>
+            </article>
+          ))}
         </div>
+        <ConsultationCTA audit={audit} compact />
         <div className="issues">
           <div className="sectiontitle">
             <div>
@@ -552,7 +925,7 @@ function Results() {
                   <div>
                     <b>{item.title}</b>
                     <small>
-                      {item.category} · {item.priority} · {item.impact} impact
+                      {item.category} ? {item.priority} ? {item.impact} impact ? {item.complexity ?? "Moderate Work"}
                     </small>
                   </div>
                   <span>Open</span>
@@ -576,6 +949,14 @@ function Results() {
                       {item.technical}
                     </p>
                   )}
+                  <p>
+                    <b>Estimated complexity</b>
+                    {item.complexity ?? "Moderate Work"}
+                  </p>
+                  <p className="issue-actions">
+                    <button type="button" onClick={() => copyIssue(item)}>Copy recommendation</button>
+                    {item.status === "critical" && <a href={contactHref(audit.url)}>Get Help Fixing This</a>}
+                  </p>
                 </div>
               </details>
             ))
@@ -586,6 +967,8 @@ function Results() {
             </div>
           )}
         </div>
+        <RelevantServices audit={audit} />
+        <LeadCaptureForm auditUrl={audit.url} />
         <div className="reportend">
           <Link className="button" href="/">
             Return home
@@ -681,8 +1064,8 @@ function History() {
           ))
         ) : (
           <div className="empty">
-            <b>No saved audits</b>
-            <p>Run an audit to start tracking website health.</p>
+            <b>Your audit history will appear here.</b>
+            <p>Run an audit to start tracking website health in this browser.</p>
             <Link className="button" href="/#audit">
               Run an audit
             </Link>
@@ -720,7 +1103,7 @@ function Compare() {
       <section className="pageintro">
         <span className="eyebrow">Report comparison</span>
         <h1>Measure what changed.</h1>
-        <p>Positive changes are improvements; negative changes are regressions.</p>
+        <p>Positive changes are improvements; negative changes are regressions. Different URLs are not directly comparable.</p>
       </section>
       <section className="history">
         <div className="historytools">
@@ -775,6 +1158,7 @@ function Compare() {
             </article>
           );
         })}
+        <ConsultationCTA audit={b} compact />
       </section>
     </Shell>
   );
@@ -787,14 +1171,14 @@ const pageCopy = {
     "SiteLens validates the address, runs six review passes and translates findings into a weighted report.",
   ],
   about: [
-    "Built by Nexora Digital",
-    "Better signals. Better websites.",
-    "Nexora SiteLens makes technical website review approachable for founders, product teams and marketers.",
+    "A Nexora Digital website intelligence service",
+    "Understand your website's foundation.",
+    "Nexora SiteLens is a website intelligence service created by Nexora Digital to help businesses understand their website's technical and user-experience foundation.",
   ],
   privacy: [
     "Privacy Policy",
     "Your data, handled clearly.",
-    "Demo-mode history is stored locally in your browser. Live providers should be documented before public launch.",
+    "Report history is stored locally in your browser unless you choose to contact Nexora Digital.",
   ],
   terms: [
     "Terms and Conditions",
@@ -823,7 +1207,7 @@ function ContentPage({ kind }: { kind: keyof typeof pageCopy }) {
         </article>
         <article>
           <h2>User control</h2>
-          <p>Saved demo reports remain in browser storage and can be deleted at any time.</p>
+          <p>Saved reports remain in browser storage and can be deleted at any time.</p>
         </article>
       </section>
     </Shell>

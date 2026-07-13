@@ -21,6 +21,7 @@ export type Issue = {
   why: string;
   fix: string;
   technical?: string;
+  complexity?: "Quick Fix" | "Moderate Work" | "Advanced Work";
 };
 
 export type Audit = {
@@ -29,7 +30,7 @@ export type Audit = {
   finalUrl: string;
   date: string;
   duration: string;
-  mode: "demo" | "live";
+  mode: "preliminary" | "live" | "demo";
   score: number;
   categories: Category[];
   issues: Issue[];
@@ -135,6 +136,7 @@ const issueTemplates: Issue[] = [
     why: "Visitors may leave before the page feels responsive.",
     fix: "Defer non-critical scripts, remove unused CSS and inline only essential above-the-fold styles.",
     technical: "Review render-blocking CSS and JavaScript in a Lighthouse or PageSpeed trace.",
+    complexity: "Advanced Work",
   },
   {
     id: "security-csp",
@@ -147,6 +149,7 @@ const issueTemplates: Issue[] = [
     why: "It reduces risk if a third-party script or injected content behaves unexpectedly.",
     fix: "Add a measured Content-Security-Policy header and test it in report-only mode first.",
     technical: "This is a limited automated header check, not a complete security assessment.",
+    complexity: "Advanced Work",
   },
   {
     id: "seo-description",
@@ -158,6 +161,7 @@ const issueTemplates: Issue[] = [
     explanation: "The meta description should clearly explain the page benefit in search snippets.",
     why: "A weak or long description can reduce clarity before someone clicks.",
     fix: "Rewrite the description to roughly 140 to 160 characters with the primary benefit first.",
+    complexity: "Quick Fix",
   },
   {
     id: "accessibility-alt",
@@ -169,6 +173,7 @@ const issueTemplates: Issue[] = [
     explanation: "Image alt text helps screen-reader users understand meaningful visuals.",
     why: "Important image content should not be available only visually.",
     fix: "Add concise contextual alt text. Use empty alt text only for decorative images.",
+    complexity: "Moderate Work",
   },
   {
     id: "mobile-targets",
@@ -180,6 +185,7 @@ const issueTemplates: Issue[] = [
     explanation: "Closely spaced controls are harder to use on touch screens.",
     why: "Accidental taps create friction and reduce trust on mobile devices.",
     fix: "Use touch targets near 44 by 44 pixels and keep enough spacing between actions.",
+    complexity: "Moderate Work",
   },
   {
     id: "technical-manifest",
@@ -191,6 +197,7 @@ const issueTemplates: Issue[] = [
     explanation: "A manifest helps browsers understand app identity and install behaviour.",
     why: "It improves polish for sites that should feel app-like.",
     fix: "Add a valid web manifest with name, icons, theme colour and start URL.",
+    complexity: "Quick Fix",
   },
   {
     id: "security-https",
@@ -202,6 +209,7 @@ const issueTemplates: Issue[] = [
     explanation: "The website is served over an encrypted connection.",
     why: "HTTPS protects data in transit and is expected by browsers and search engines.",
     fix: "No action needed. Keep certificate renewal automated.",
+    complexity: "Quick Fix",
   },
   {
     id: "mobile-viewport",
@@ -213,6 +221,7 @@ const issueTemplates: Issue[] = [
     explanation: "The page can adapt to different device widths.",
     why: "Responsive layout depends on a correct viewport declaration.",
     fix: "No action needed. Continue testing common breakpoints.",
+    complexity: "Quick Fix",
   },
   {
     id: "seo-canonical",
@@ -224,6 +233,7 @@ const issueTemplates: Issue[] = [
     explanation: "A canonical URL helps clarify the preferred page version.",
     why: "It reduces duplicate-content confusion for search engines.",
     fix: "No action needed. Keep canonical URLs self-referencing where appropriate.",
+    complexity: "Quick Fix",
   },
 ];
 
@@ -280,7 +290,7 @@ function scoresFor(url: string, preset?: "high" | "average" | "poor"): number[] 
   ];
 }
 
-export function buildDemoAudit(rawUrl: string, preset?: "high" | "average" | "poor"): Audit {
+export function buildPreliminaryAudit(rawUrl: string, preset?: "high" | "average" | "poor"): Audit {
   const url = normalizeUrl(rawUrl) ?? "https://example.com";
   const names = Object.keys(siteConfig.scoreWeights) as ScoreCategory[];
   const categories = names.map((name, index) => ({
@@ -307,7 +317,7 @@ export function buildDemoAudit(rawUrl: string, preset?: "high" | "average" | "po
     finalUrl: url,
     date: now.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
     duration: `${deterministicNumber(url, 24, 58)} sec`,
-    mode: "demo",
+    mode: "preliminary",
     score,
     categories,
     issues: selectedIssues,
@@ -320,8 +330,10 @@ export function buildDemoAudit(rawUrl: string, preset?: "high" | "average" | "po
   };
 }
 
+export const buildDemoAudit = buildPreliminaryAudit;
+
 export const samples: Audit[] = [
-  buildDemoAudit("https://northstar-demo.example", "high"),
-  buildDemoAudit("https://willow-labs.example", "average"),
-  buildDemoAudit("https://orbit-market.example", "poor"),
+  buildPreliminaryAudit("https://northstar.example", "high"),
+  buildPreliminaryAudit("https://willow-labs.example", "average"),
+  buildPreliminaryAudit("https://orbit-market.example", "poor"),
 ];

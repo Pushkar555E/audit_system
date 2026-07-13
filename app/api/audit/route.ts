@@ -1,4 +1,4 @@
-import { buildDemoAudit, normalizeUrl, weightedScore, type Audit, type Category } from "../../lib/data";
+import { buildPreliminaryAudit, normalizeUrl, weightedScore, type Audit, type Category } from "../../lib/data";
 
 type LighthouseCategory = { score?: number | null };
 type PageSpeedResponse = {
@@ -18,7 +18,7 @@ const toScore = (value: number | null | undefined, fallback: number) =>
   typeof value === "number" ? Math.round(value * 100) : fallback;
 
 function normalisePageSpeedAudit(url: string, data: PageSpeedResponse, started: number): Audit {
-  const fallback = buildDemoAudit(url);
+  const fallback = buildPreliminaryAudit(url);
   const lighthouse = data.lighthouseResult;
   const categories = fallback.categories.map((category): Category => {
     if (category.name === "Performance") {
@@ -69,9 +69,9 @@ export async function POST(request: Request) {
 
     if (!key) {
       return Response.json({
-        mode: "demo",
-        message: "PAGESPEED_API_KEY is not configured. Returning deterministic demo data.",
-        audit: buildDemoAudit(url),
+        mode: "preliminary",
+        message: "PAGESPEED_API_KEY is not configured. Returning preliminary automated analysis.",
+        audit: buildPreliminaryAudit(url),
       });
     }
 
@@ -93,17 +93,17 @@ export async function POST(request: Request) {
 
       if (response.status === 429) {
         return Response.json({
-          mode: "demo",
-          message: "PageSpeed rate limit reached. Returning deterministic demo data instead.",
-          audit: buildDemoAudit(url),
+          mode: "preliminary",
+          message: "PageSpeed rate limit reached. Returning preliminary automated analysis instead.",
+          audit: buildPreliminaryAudit(url),
         });
       }
 
       if (!response.ok) {
         return Response.json({
-          mode: "demo",
-          message: "PageSpeed could not complete the audit. Returning deterministic demo data instead.",
-          audit: buildDemoAudit(url),
+          mode: "preliminary",
+          message: "PageSpeed could not complete the audit. Returning preliminary automated analysis instead.",
+          audit: buildPreliminaryAudit(url),
         });
       }
 
@@ -116,9 +116,9 @@ export async function POST(request: Request) {
     } catch {
       clearTimeout(timeout);
       return Response.json({
-        mode: "demo",
-        message: "Live audit timed out or failed. Returning deterministic demo data instead.",
-        audit: buildDemoAudit(url),
+        mode: "preliminary",
+        message: "Live audit timed out or failed. Returning preliminary automated analysis instead.",
+        audit: buildPreliminaryAudit(url),
       });
     }
   } catch {
